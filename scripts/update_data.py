@@ -26,7 +26,7 @@ for name,obj in [('player_ids',ids),('schedule',games),('status',{'updated_at':d
 # Optional datasets: preserve last successful file on retrieval failure.
 for year in [season-1,season]:
     try:
-        raw=fetch(f'player_stats/player_stats_{year}.csv')
+        raw=fetch(f'stats_player/stats_player_week_{year}.csv')
         weekly=list(csv.DictReader(io.StringIO(raw.decode('utf-8-sig'))))
         required={'player_id','week','season','season_type','fantasy_points_ppr'}
         if not weekly or not required.issubset(weekly[0]): raise RuntimeError(f'Unexpected weekly schema: {list(weekly[0]) if weekly else []}')
