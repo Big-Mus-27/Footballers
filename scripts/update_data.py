@@ -3,11 +3,7 @@ import csv,gzip,io,json,urllib.request,pathlib,datetime
 BASE='https://github.com/nflverse/nflverse-data/releases/download/'
 def fetch(path):
     with urllib.request.urlopen(BASE+path,timeout=90) as r: return r.read()
-with urllib.request.urlopen(
-    'https://raw.githubusercontent.com/dynastyprocess/data/master/files/db_playerids.csv',
-    timeout=90
-) as r:
-    raw = r.read()
+with urllib.request.urlopen('https://raw.githubusercontent.com/dynastyprocess/data/master/files/db_playerids.csv',timeout=90) as r: raw=r.read()
 rows=list(csv.DictReader(io.StringIO(raw.decode('utf-8-sig'))))
 if not rows or not {'sleeper_id','gsis_id'}.issubset(rows[0]): raise RuntimeError('Unexpected player schema')
 ids={}; conflicts=set()
@@ -26,3 +22,17 @@ games=[{k:r.get(k,'') for k in ('game_id','season','week','game_type','gameday',
 out=pathlib.Path('data');out.mkdir(exist_ok=True)
 for name,obj in [('player_ids',ids),('schedule',games),('status',{'updated_at':datetime.datetime.now(datetime.timezone.utc).isoformat(),'source':'nflverse','season':season,'mapped_players':len(ids),'conflicts_excluded':len(conflicts),'games':len(games)})]:
     (out/(name+'.json')).write_text(json.dumps(obj,separators=(',',':'))+'\n')
+
+# Optional datasets: preserve last successful file on retrieval failure.
+for year in [season-1,season]:
+    try:
+        raw=fetch(f'player_stats/player_stats_{year}.csv')
+        weekly=list(csv.DictReader(io.StringIO(raw.decode('utf-8-sig'))))
+        required={'player_id','week','season','season_type','fantasy_points_ppr'}
+        if not weekly or not required.issubset(weekly[0]): raise RuntimeError(f'Unexpected weekly schema: {list(weekly[0]) if weekly else []}')
+        fields=('player_id','player_display_name','position','recent_team','team','opponent_team','season','week','season_type','fantasy_points_ppr','targets','receptions','carries','receiving_yards','rushing_yards','passing_yards','passing_tds','rushing_tds','receiving_tds')
+        data=[{k:r.get(k,'') for k in fields} for r in weekly if r['season_type']=='REG']
+        if not data: raise RuntimeError('No regular season rows')
+        (out/f'weekly_{year}.json').write_text(json.dumps({'updated_at':datetime.datetime.now(datetime.timezone.utc).isoformat(),'rows':data},separators=(',',':'))+'\n')
+    except Exception as e:
+        print(f'::warning::Weekly stats {year}: {e}')
