@@ -3,7 +3,11 @@ import csv,gzip,io,json,urllib.request,pathlib,datetime
 BASE='https://github.com/nflverse/nflverse-data/releases/download/'
 def fetch(path):
     with urllib.request.urlopen(BASE+path,timeout=90) as r: return r.read()
-raw=fetch('players/players.csv')
+with urllib.request.urlopen(
+    'https://raw.githubusercontent.com/dynastyprocess/data/master/files/db_playerids.csv',
+    timeout=90
+) as r:
+    raw = r.read()
 rows=list(csv.DictReader(io.StringIO(raw.decode('utf-8-sig'))))
 if not rows or not {'sleeper_id','gsis_id'}.issubset(rows[0]): raise RuntimeError('Unexpected player schema')
 ids={}; conflicts=set()
